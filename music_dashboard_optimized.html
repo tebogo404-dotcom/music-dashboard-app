@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Producer Dashboard: Music Tracks</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f7fafc; }
+        .table-container { max-height: 60vh; overflow-y: auto; }
+        .modal { transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out; }
+        .tooltip { position: relative; display: inline-block; cursor: pointer; }
+        .tooltip .tooltiptext { visibility: hidden; width: 200px; background-color: #555; color: #fff; text-align: center; border-radius: 6px; padding: 5px; position: absolute; z-index: 1; bottom: 125%; left: 50%; margin-left: -100px; opacity: 0; transition: opacity 0.3s; font-size: 12px; }
+        .tooltip:hover .tooltiptext { visibility: visible; opacity: 1; }
+        .toast { position: fixed; bottom: 20px; right: 20px; background: #1d4ed8; color: #fff; padding: 10px 20px; border-radius: 8px; opacity: 0; transform: translateY(20px); transition: opacity 0.3s, transform 0.3s; z-index: 1000; }
+        .toast.show { opacity: 1; transform: translateY(0); }
+    </style>
+</head>
+<body class="antialiased text-slate-700">
+    <div class="container mx-auto p-4 md:p-8">
+        <header class="mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900 text-center">Music Production Dashboard</h1>
+            <p class="mt-2 text-lg text-slate-600 text-center">Manage and sort your tracks with a persistent database.</p>
+        </header>
+
+        <main class="space-y-8">
+            <div class="bg-white p-6 rounded-xl shadow-lg border border-slate-200">
+                <div class="flex flex-col sm:flex-row items-center justify-between mb-4 space-y-4 sm:space-y-0">
+                    <div class="w-full sm:w-auto">
+                        <input type="text" id="searchInput" placeholder="Search tracks..." class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-400 transition-colors">
+                    </div>
+                    <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4 w-full sm:w-auto">
+                        <div class="text-sm text-slate-500 flex items-center justify-center">User ID: <span id="userIdDisplay" class="font-mono text-xs ml-2 text-slate-700 truncate w-24"></span></div>
+                        <button id="addButton" class="w-full sm:w-auto bg-slate-800 text-white font-medium py-2 px-6 rounded-lg shadow hover:bg-slate-700 transition-colors">Add New Track</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50 sticky top-0">
+                            <tr>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="genre">Genre ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="album">Album ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="artist">Artist ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="songTitle">Song Title ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="status">Status ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="songPrompt">Song Prompt ▲▼</th>
+                                <th class="cursor-pointer px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider" data-sort-by="lyrics">Lyrics ▲▼</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Streaming</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tracksTableBody" class="bg-white divide-y divide-slate-200">
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="noDataMessage" class="hidden text-center text-slate-500 py-10">No tracks found. Add your first track to get started!</div>
+            </div>
+
+            <!-- Modal for Add/Edit Form -->
+            <div id="formModal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 opacity-0 invisible">
+                <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-lg mx-4 transform scale-95 transition-transform">
+                    <h2 id="formTitle" class="text-2xl font-bold mb-4">Add New Track</h2>
+                    <form id="trackForm" class="space-y-4">
+                        <input type="hidden" id="trackId">
+                        <div>
+                            <label for="genre" class="block text-sm font-medium text-slate-700">Genre</label>
+                            <input type="text" id="genre" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400">
+                        </div>
+                        <div>
+                            <label for="album" class="block text-sm font-medium text-slate-700">Album</label>
+                            <input type="text" id="album" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400">
+                        </div>
+                        <div>
+                            <label for="artist" class="block text-sm font-medium text-slate-700">Artist</label>
+                            <input type="text" id="artist" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400">
+                        </div>
+                        <div>
+                            <label for="songTitle" class="block text-sm font-medium text-slate-700">Song Title</label>
+                            <input type="text" id="songTitle" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400">
+                        </div>
+                        <div>
+                            <label for="status" class="block text-sm font-medium text-slate-700">Status</label>
+                            <select id="status" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400">
+                                <option value="Not Sold" selected>Not Sold</option>
+                                <option value="Sold">Sold</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="songPrompt" class="block text-sm font-medium text-slate-700">Song Prompt</label>
+                            <textarea id="songPrompt" rows="2" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400"></textarea>
+                        </div>
+                        <div>
+                            <label for="lyrics" class="block text-sm font-medium text-slate-700">Lyrics</label>
+                            <textarea id="lyrics" rows="4" class="mt-1 block w-full rounded-md border-slate-300 shadow-sm focus:ring-blue-400 focus:border-blue-400"></textarea>
+                        </div>
+                        <div class="flex items-center space-x-4">
+                            <span class="text-sm font-medium text-slate-700">Streaming Platforms:</span>
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="onYouTube" class="rounded border-slate-300 text-red-500 shadow-sm focus:ring-red-400">
+                                <label for="onYouTube" class="text-sm">YouTube</label>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="oniTunes" class="rounded border-slate-300 text-purple-500 shadow-sm focus:ring-purple-400">
+                                <label for="oniTunes" class="text-sm">iTunes</label>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <input type="checkbox" id="onSpotify" class="rounded border-slate-300 text-green-500 shadow-sm focus:ring-green-400">
+                                <label for="onSpotify" class="text-sm">Spotify</label>
+                            </div>
+                        </div>
+                        <div class="flex justify-end space-x-4 mt-6">
+                            <button type="button" id="cancelButton" class="bg-slate-200 text-slate-700 font-medium py-2 px-4 rounded-lg hover:bg-slate-300 transition-colors">Cancel</button>
+                            <button type="submit" id="submitButton" class="bg-blue-500 text-white font-medium py-2 px-4 rounded-lg hover:bg-blue-600 transition-colors">Save Track</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Toast Notification -->
+            <div id="toast" class="toast"></div>
+
+            <!-- Confirmation Modal for Deletion -->
+            <div id="confirmModal" class="modal fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 opacity-0 invisible">
+                <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm mx-4 transform scale-95 transition-transform">
+                    <h3 class="text-lg font-bold mb-4 text-center">Confirm Deletion</h3>
+                    <p class="text-sm text-slate-600 mb-6 text-center">Are you sure you want to delete this track? This action cannot be undone.</p>
+                    <div class="flex justify-center space-x-4">
+                        <button id="cancelDeleteBtn" class="bg-slate-
